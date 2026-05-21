@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Трекинг пальцев — MediaPipe Hands</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="status" class="status status--hidden" role="status"></div>
+
+    <canvas id="canvas" aria-label="Визуализация кончиков пальцев"></canvas>
+    <!-- Только для MediaPipe, не показывается на экране -->
+    <div id="videoCaptureHost" class="video-capture-host" aria-hidden="true">
+      <video id="video" playsinline muted disablepictureinpicture disableremoteplayback></video>
+    </div>
+
+    <aside class="panel" id="panel">
+      <div class="panel__head">
+        <h1 class="panel__title">Настройки</h1>
+        <button type="button" class="panel__hide" id="btnHidePanel" title="Скрыть панель (H)">
+          Скрыть
+        </button>
+      </div>
+
+      <fieldset class="seg">
+        <legend>Источник</legend>
+        <div class="seg__row">
+          <label class="seg__opt">
+            <input type="radio" name="inputSource" value="camera" checked />
+            <span>Камера</span>
+          </label>
+          <label class="seg__opt">
+            <input type="radio" name="inputSource" value="video" />
+            <span>Видео</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div id="sourceVideoWrap" class="field field--hidden">
+        <span class="field__label">Видеофайл для трекинга</span>
+        <input type="file" id="sourceVideoFile" accept="video/*" class="field__file" />
+        <button type="button" class="btn btn--ghost" id="btnClearSourceVideo">Убрать видео</button>
+
+        <label class="field" style="margin-bottom: 0">
+          <span class="field__label">Масштаб кругов / области трекинга (% от окна)</span>
+          <input type="range" id="videoPreviewScale" min="15" max="100" value="100" />
+          <span class="field__value" id="videoPreviewScaleValue">100%</span>
+        </label>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn--half" id="btnVideoStop">Стоп</button>
+          <button type="button" class="btn btn--half" id="btnVideoResume">Пуск</button>
+        </div>
+        <button type="button" class="btn" id="btnVideoFromStart">Видео с начала</button>
+      </div>
+
+      <fieldset class="seg">
+        <legend>Графика</legend>
+        <div class="seg__row">
+          <label class="seg__opt">
+            <input type="radio" name="gfxMode" value="flat" checked />
+            <span>Плоский</span>
+          </label>
+          <label class="seg__opt">
+            <input type="radio" name="gfxMode" value="fog" />
+            <span>Туман</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div id="fogSettingsWrap" class="fog-settings field--hidden">
+        <label class="field">
+          <span class="field__label">Размытие тумана (px, до 2500)</span>
+          <div class="field__row">
+            <input type="range" id="fogBlur" min="0" max="120" value="48" />
+            <input
+              type="number"
+              id="fogBlurNumber"
+              class="field__num"
+              min="0"
+              step="1"
+              value="48"
+              inputmode="numeric"
+              aria-label="Размытие тумана в пикселях"
+            />
+          </div>
+          <span class="field__value" id="fogBlurValue">48 px</span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Градиент: центр (яркое ядро)</span>
+          <input type="color" id="fogColorCore" value="#ffffff" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Градиент: край / ореол</span>
+          <input type="color" id="fogColorEdge" value="#4dffd4" />
+        </label>
+
+        <label class="field">
+          <span class="field__label">Размер ядра (% от круга)</span>
+          <input type="range" id="fogCoreSize" min="0" max="55" value="14" />
+          <span class="field__value" id="fogCoreSizeValue">14%</span>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Наложение (как в Figma)</span>
+          <select id="fogBlendMode" class="field__select" aria-label="Режим наложения кругов">
+            <option value="normal">Обычное — без наложения</option>
+            <option value="plus-lighter" selected>Plus lighter</option>
+            <option value="lighter">Lighter (сложение)</option>
+            <option value="screen">Screen</option>
+            <option value="lighten">Lighten</option>
+            <option value="color-dodge">Color dodge</option>
+            <option value="overlay">Overlay</option>
+            <option value="multiply">Multiply</option>
+            <option value="soft-light">Soft light</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span class="field__label">Цвет кругов</span>
+        <input type="color" id="fingerColor" value="#b5b5b5" />
+      </label>
+
+      <label class="field">
+        <span class="field__label">Размер кругов (диаметр, px)</span>
+        <div class="field__row">
+          <input type="range" id="fingerSize" min="4" max="200" value="28" />
+          <input
+            type="number"
+            id="fingerSizeNumber"
+            class="field__num"
+            min="4"
+            max="200"
+            value="28"
+            inputmode="numeric"
+            aria-label="Диаметр круга в пикселях"
+          />
+        </div>
+        <span class="field__value" id="fingerSizeValue">28 px</span>
+      </label>
+
+      <label class="field">
+        <span class="field__label">Прозрачность кругов (%)</span>
+        <div class="field__row">
+          <input type="range" id="fingerOpacity" min="0" max="100" value="92" />
+          <input
+            type="number"
+            id="fingerOpacityNumber"
+            class="field__num"
+            min="0"
+            max="100"
+            value="92"
+            inputmode="numeric"
+            aria-label="Прозрачность кругов в процентах"
+          />
+        </div>
+        <span class="field__value" id="fingerOpacityValue">92%</span>
+      </label>
+
+      <label class="field">
+        <span class="field__label">Цвет фона</span>
+        <input type="color" id="bgColor" value="#121212" />
+      </label>
+
+      <label class="field">
+        <span class="field__label">Фон: изображение</span>
+        <input type="file" id="bgImageFile" accept="image/*" class="field__file" />
+        <button type="button" class="btn btn--ghost" id="btnClearBgImage">
+          Убрать изображение
+        </button>
+      </label>
+
+      <button type="button" class="btn" id="btnTransparent" aria-pressed="false">
+        Прозрачный фон
+      </button>
+
+      <button type="button" class="btn" id="btnRestartCamera">
+        Перезапустить камеру
+      </button>
+
+      <div class="field">
+        <span class="field__label">Запись canvas (камера или видео)</span>
+        <div class="btn-row">
+          <button type="button" class="btn btn--half" id="btnExportVideo5">Видео 5 с</button>
+          <button type="button" class="btn btn--half" id="btnExportVideo10">Видео 10 с</button>
+        </div>
+      </div>
+
+      <button type="button" class="btn" id="btnDownloadPng">Скачать PNG</button>
+
+      <p class="panel__hint">
+        Локально: <a href="http://127.0.0.1:5500/index.html" target="_blank" rel="noopener noreferrer"
+          >http://127.0.0.1:5500/index.html</a
+        >
+        — после <code>npm run serve</code> или Live Server (порт может отличаться).
+        <strong>H</strong> или кнопка «Настройки» — скрыть/вернуть панель. Туман: градиент, размытие, наложение (Plus lighter и др.).
+        Видеофайл: только круги (видео не показывается), Стоп / Пуск / с начала. Запись canvas — WebM
+        (или MP4), с камеры или с файла. PNG —
+        текущий кадр canvas.
+      </p>
+    </aside>
+
+    <button
+      type="button"
+      class="panel-restore panel-restore--hidden"
+      id="btnShowPanel"
+      title="Показать панель (H)"
+      aria-label="Показать панель настроек"
+    >
+      Настройки
+    </button>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
